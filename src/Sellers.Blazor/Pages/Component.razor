@@ -1,0 +1,460 @@
+﻿@page "/component"
+@using Sellers.Blazor.Services
+@inject SellersApiClient Api
+
+<PageTitle>Sellers</PageTitle>
+
+<style>
+    .seller-page {
+        width: 100%;
+        padding: 24px;
+        box-sizing: border-box;
+    }
+
+    /* GRID */
+    .grid {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+        gap: 20px;
+        align-items: start;
+    }
+
+    /* RESPONSIVE */
+    @@media (max-width: 900px) {
+        .grid
+
+    {
+        grid-template-columns: 1fr;
+    }
+
+    }
+
+    /* CARDS */
+    .card {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 16px;
+        box-shadow: 0 4px 14px rgba(0,0,0,.06);
+    }
+
+    /* TOOLBAR */
+    .toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+    /* BADGE */
+    .badge {
+        background: #f3f4f6;
+        border: 1px solid #e5e7eb;
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 12px;
+        color: #374151;
+    }
+
+    /* TABLE */
+    .table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid #e5e7eb;
+    }
+
+        .table th {
+            background: #f9fafb;
+            text-align: left;
+            padding: 10px 12px;
+            font-size: 12px;
+            color: #6b7280;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+    .row-actions {
+        display: flex;
+        gap: 8px;
+    }
+
+    /* INPUTS */
+    .input {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid #e5e7eb;
+    }
+
+        .input:focus {
+            outline: none;
+            border-color: #93c5fd;
+            box-shadow: 0 0 0 3px rgba(59,130,246,.15);
+        }
+
+    /* BUTTONS */
+    .btn {
+        padding: 9px 14px;
+        border-radius: 10px;
+        border: 1px solid #e5e7eb;
+        background: #fff;
+        cursor: pointer;
+    }
+
+    .btn-primary {
+        background: #2563eb;
+        border-color: #2563eb;
+        color: #fff;
+    }
+
+    .btn-danger {
+        background: #ef4444;
+        border-color: #ef4444;
+        color: #fff;
+    }
+
+    .btn:disabled {
+        opacity: .6;
+        cursor: not-allowed;
+    }
+
+    /* PAGINATION */
+    .pagination {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 14px;
+    }
+
+    /* MESSAGES */
+    .error {
+        background: #fee;
+        border: 1px solid #f99;
+        padding: 10px;
+        border-radius: 10px;
+        margin-bottom: 12px;
+    }
+
+    .success {
+        color: #16a34a;
+        font-size: 13px;
+    }
+
+    .tip {
+        font-size: 12px;
+        color: #6b7280;
+        margin-top: 8px;
+    }
+</style>
+
+<div class="seller-page">
+
+    <h2>Sellers</h2>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="error">@_error</div>
+    }
+
+    @if (_loading)
+    {
+        <p>Cargando...</p>
+    }
+    else
+    {
+        <div class="grid">
+
+            <!-- LISTADO -->
+            <div class="card">
+
+                <div class="toolbar">
+                    <span class="badge">
+                        Total: @_total · Página: @_page · PageSize: @_pageSize
+                    </span>
+
+                    <button class="btn" @onclick="Reload">Recargar</button>
+                </div>
+
+                @if (_sellers.Count == 0)
+                {
+                    <p>No hay sellers</p>
+                }
+                else
+                {
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Nombre</th>
+                                <th>Email</th>
+                                <th style="width:160px;">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var s in _sellers)
+                            {
+                                <tr>
+                                    <td><b>@s.Name</b></td>
+                                    <td>@s.Email</td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button class="btn" @onclick="() => StartEdit(s)">Editar</button>
+                                            <button class="btn btn-danger" @onclick="() => ConfirmDelete(s)">Eliminar</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+
+                    <div class="pagination">
+                        <button class="btn"
+                                disabled="@(_page == 1)"
+                                @onclick="PrevPage">
+                            ◀ Anterior
+                        </button>
+
+                        <span>Página @_page</span>
+
+                        <button class="btn"
+                                disabled="@((_page * _pageSize) >= _total)"
+                                @onclick="NextPage">
+                            Siguiente ▶
+                        </button>
+                    </div>
+                }
+            </div>
+
+            <!-- FORM -->
+            <div class="card">
+                <h4>@(_isEditing ? "Editar seller" : "Nuevo seller")</h4>
+
+                <div style="display:flex; flex-direction:column; gap:10px;">
+                    <div>
+                        <label>Nombre</label>
+                        <input class="input" placeholder="Ej: Jose" @bind="_form.Name" />
+                        @if (!string.IsNullOrWhiteSpace(_validationName))
+                        {
+                            <div style="color:#c00;font-size:12px;">@_validationName</div>
+                        }
+                    </div>
+
+                    <div>
+                        <label>Email</label>
+                        <input class="input" placeholder="Ej: jose@test.com" @bind="_form.Email" />
+                        @if (!string.IsNullOrWhiteSpace(_validationEmail))
+                        {
+                            <div style="color:#c00;font-size:12px;">@_validationEmail</div>
+                        }
+                    </div>
+
+                    <div style="display:flex; gap:8px;">
+                        <button class="btn btn-primary"
+                                disabled="@(!ValidateForm() || _saving)"
+                                @onclick="Save">
+                            @(_isEditing ? "Guardar" : "Crear")
+                        </button>
+
+                        <button class="btn" @onclick="ResetForm">Cancelar</button>
+                    </div>
+
+                    <div class="tip">
+                        El botón Crear se habilita con nombre y email válido.
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(_success))
+                    {
+                        <div class="success">@_success</div>
+                    }
+                </div>
+            </div>
+            
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Carga masiva (Excel .xlsx)</h5>
+
+                    <InputFile OnChange="OnFileSelected" />
+                    <button class="btn btn-primary ms-2" @onclick="UploadExcel" disabled="@(_file is null || _saving)">
+                        Subir Excel
+                    </button>
+
+                    @if (!string.IsNullOrWhiteSpace(_bulkMsg))
+                    {
+                        <div class="text-success mt-2">@_bulkMsg</div>
+                    }
+                </div>
+            </div>
+
+
+        </div>
+    }
+
+    @if (_showDeleteConfirm && _sellerToDelete is not null)
+    {
+        <div class="card" style="margin-top:16px; border-color:#fecaca;">
+            <b>¿Eliminar seller?</b>
+            <p>@_sellerToDelete.Name (@_sellerToDelete.Email)</p>
+            <div style="display:flex; gap:8px;">
+                <button class="btn btn-danger" @onclick="DeleteConfirmed">Sí</button>
+                <button class="btn" @onclick="CancelDelete">No</button>
+            </div>
+        </div>
+    }
+
+</div>
+
+@code {
+    private bool _loading = true;
+    private bool _saving = false;
+    private string? _error;
+    private string? _success;
+
+    private List<SellerDto> _sellers = new();
+
+    private int _page = 1;
+    private int _pageSize = 50;
+    private int _total = 0;
+    private string? _search;
+
+    private bool _isEditing = false;
+    private Guid? _editingId;
+
+    private SellerFormModel _form = new();
+    private string? _validationName;
+    private string? _validationEmail;
+
+    private bool _showDeleteConfirm = false;
+    private SellerDto? _sellerToDelete;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        _loading = true;
+        _error = null;
+
+        var result = await Api.GetAllAsync(_search, _page, _pageSize);
+        _sellers = result.Items ?? new();
+        _total = result.Total;
+
+        _loading = false;
+    }
+
+    private Task Reload() => Load();
+
+    private Task PrevPage()
+    {
+        if (_page > 1) _page--;
+        return Load();
+    }
+
+    private Task NextPage()
+    {
+        if (_page * _pageSize < _total) _page++;
+        return Load();
+    }
+
+    private void StartEdit(SellerDto s)
+    {
+        _isEditing = true;
+        _editingId = s.Id;
+        _form = new() { Name = s.Name ?? "", Email = s.Email ?? "" };
+    }
+
+    private void ResetForm()
+    {
+        _isEditing = false;
+        _editingId = null;
+        _form = new();
+    }
+
+    private async Task Save()
+    {
+        _saving = true;
+
+        if (_isEditing)
+            await Api.UpdateAsync(_editingId!.Value, new UpdateSellerDto { Name = _form.Name, Email = _form.Email });
+        else
+            await Api.CreateAsync(new CreateSellerDto { Name = _form.Name, Email = _form.Email });
+
+        ResetForm();
+        await Load();
+        _saving = false;
+    }
+
+    private void ConfirmDelete(SellerDto s)
+    {
+        _sellerToDelete = s;
+        _showDeleteConfirm = true;
+    }
+
+    private async Task DeleteConfirmed()
+    {
+        await Api.DeleteAsync(_sellerToDelete!.Id);
+        _showDeleteConfirm = false;
+        await Load();
+    }
+
+    private void CancelDelete()
+    {
+        _sellerToDelete = null;
+        _showDeleteConfirm = false;
+    }
+
+    private bool ValidateForm()
+    {
+        _validationName = string.IsNullOrWhiteSpace(_form.Name) ? "Nombre obligatorio" : null;
+        _validationEmail = string.IsNullOrWhiteSpace(_form.Email) || !_form.Email.Contains("@")
+            ? "Email inválido"
+            : null;
+
+        return _validationName is null && _validationEmail is null;
+    }
+
+    private sealed class SellerFormModel
+    {
+        public string Name { get; set; } = "";
+        public string Email { get; set; } = "";
+    }
+
+    private IBrowserFile? _file;
+    private string? _bulkMsg;
+
+    private void OnFileSelected(InputFileChangeEventArgs e)
+    {
+        _file = e.File;
+        _bulkMsg = null;
+    }
+
+    private async Task UploadExcel()
+    {
+        if (_file is null) return;
+
+        _saving = true;
+        _error = null;
+
+        try
+        {
+            await Api.UploadExcelAsync(_file);
+            _bulkMsg = "Excel enviado. Se está procesando en segundo plano.";
+            await Load(); // capaz todavía no aparece todo (depende del worker), pero ok
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+}
